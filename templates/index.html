@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="executive">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ settings.brand_title }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    [data-theme="light"] {
+      --bg: #f1f5f9; --surface: #ffffff; --surface-2: #f8fafc; --text: #0f172a;
+      --muted: #64748b; --border: #e2e8f0; --accent: #2563eb; --sidebar: #ffffff;
+    }
+    [data-theme="dark"] {
+      --bg: #090d16; --surface: #111827; --surface-2: #1f2937; --text: #f8fafc;
+      --muted: #94a3b8; --border: #1f2937; --accent: #3b82f6; --sidebar: #0d1321;
+    }
+    [data-theme="executive"] {
+      --bg: #0b1220; --surface: #131c31; --surface-2: #19243d; --text: #f1f5f9;
+      --muted: #94a3b8; --border: #24324d; --accent: #38bdf8; --sidebar: #0e1628;
+    }
+    body { background: var(--bg); color: var(--text); }
+    .surface { background: var(--surface); border: 1px solid var(--border); }
+    .surface-2 { background: var(--surface-2); border: 1px solid var(--border); }
+    .sidebar { background: var(--sidebar); border-right: 1px solid var(--border); }
+    .input-ui { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
+    .modal-backdrop { background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(6px); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.3); border-radius: 999px; }
+
+    /* Fix invisible dropdown options in Dark/Executive mode */
+    [data-theme="dark"] select, [data-theme="executive"] select { color-scheme: dark; }
+    [data-theme="light"] select { color-scheme: light; }
+    select option { background-color: var(--card, var(--surface)); color: var(--text); }
+  </style>
+</head>
+<body class="h-screen overflow-hidden flex flex-col">
+  <!-- Announcement Banner -->
+  <div id="announcementBar" class="bg-gradient-to-r from-sky-600 via-indigo-600 to-sky-600 text-white text-xs font-medium text-center py-1.5 px-4 shrink-0">
+    {{ settings.announcement }}
+  </div>
+
+  <!-- Top Navbar -->
+  <header class="surface sticky top-0 z-30 border-x-0 border-t-0 px-4 lg:px-6 h-15 py-2.5 flex items-center justify-between gap-3 shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white font-extrabold shadow">W</div>
+      <div>
+        <h1 id="brandTitle" class="font-bold text-sm lg:text-base leading-tight">{{ settings.brand_title }}</h1>
+        <p class="text-[11px] opacity-60 hidden sm:block">Signed in as {{ user.name }} {% if user.is_admin %}<span class="ml-1 px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 font-semibold">Admin</span>{% endif %}</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap justify-end">
+      <button onclick="openModal('breakRoomModal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-violet-500 to-fuchsia-600 text-white shadow hover:opacity-95 transition">Break Room (5 Games)</button>
+      <button onclick="togglePanel('chatPanel')" class="px-3 py-1.5 rounded-xl text-xs font-semibold surface-2 hover:border-sky-500 transition">Team Chat</button>
+      <button onclick="togglePanel('personalPanel')" class="px-3 py-1.5 rounded-xl text-xs font-semibold surface-2 hover:border-emerald-500 transition">Personal Space</button>
+      {% if user.is_admin %}
+      <button onclick="openAdminPanel()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 transition">Admin Panel</button>
+      {% endif %}
+      <select id="themeSelect" onchange="setTheme(this.value)" class="px-2.5 py-1.5 rounded-xl text-xs input-ui outline-none">
+        <option value="executive">Executive</option>
+        <option value="dark">Dark</option>
+        <option value="light">Light</option>
+      </select>
+      <button onclick="logout()" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition">Logout</button>
+    </div>
+  </header>
+
+  <div class="flex flex-1 overflow-hidden">
+    <!-- Left Sidebar: Workspaces -->
+    <aside class="sidebar w-64 shrink-0 p-4 hidden md:flex flex-col gap-4 overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-bold uppercase tracking-wider opacity-60">Workspaces</span>
+        <button onclick="openModal('newProjectModal')" class="px-2 py-1 rounded-lg bg-sky-500 text-white text-xs font-semibold hover:bg-sky-600">+ New</button>
+      </div>
+      <div id="projectList" class="space-y-1.5"></div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 p-4 lg:p-6 overflow-y-auto space-y-5">
+      <!-- Mobile Project Picker -->
+      <div class="flex md:hidden items-center gap-2">
+        <select id="mobileProjectSelect" onchange="selectProject(Number(this.value))" class="flex-1 px-3 py-2 rounded-xl text-sm input-ui"></select>
+        <button onclick="openModal('newProjectModal')" class="px-3 py-2 rounded-xl bg-sky-500 text-white text-xs font-semibold">+ New</button>
+      </div>
+
+      <!-- Executive KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="surface rounded-2xl p-4 shadow-sm">
+          <div class="text-xs opacity-65 font-medium">Overall Completion</div>
+          <div class="flex items-end justify-between mt-1">
+            <span id="kpiCompletion" class="text-2xl font-extrabold text-emerald-400">0%</span>
+            <span id="kpiTotalTasks" class="text-xs opacity-60">0 deliverables</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-500/20 mt-2.5 overflow-hidden">
+            <div id="kpiProgressBar" class="h-full bg-gradient-to-r from-emerald-500 to-sky-500 transition-all" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="surface rounded-2xl p-4 shadow-sm">
+          <div class="text-xs opacity-65 font-medium">Active Workspaces</div>
+          <div id="kpiWorkspaces" class="text-2xl font-extrabold text-sky-400 mt-1">0</div>
+          <div class="text-[11px] opacity-60 mt-1">Shared across team members</div>
+        </div>
+        <div class="surface rounded-2xl p-4 shadow-sm">
+          <div class="text-xs opacity-65 font-medium">Lagging / Overdue</div>
+          <div id="kpiLagging" class="text-2xl font-extrabold text-rose-400 mt-1">0</div>
+          <div class="text-[11px] opacity-60 mt-1">Unfinished tasks past due date</div>
+        </div>
+      </div>
+
+      <!-- Multi-Filter Bar -->
+      <div class="surface rounded-2xl p-3 flex flex-wrap items-center gap-2.5">
+        <input id="filterKeyword" oninput="renderActiveProject()" placeholder="Search tasks, notes, assignees..." class="flex-1 min-w-[180px] px-3 py-2 rounded-xl text-xs input-ui outline-none" />
+        <select id="filterPriority" onchange="renderActiveProject()" class="px-3 py-2 rounded-xl text-xs input-ui outline-none">
+          <option value="">All Priorities</option>
+          <option value="High">High</option>
+          <option value="Medium">Medium</option>
+          <option value="Low">Low</option>
+        </select>
+        <select id="filterStatus" onchange="renderActiveProject()" class="px-3 py-2 rounded-xl text-xs input-ui outline-none">
+          <option value="">All Statuses</option>
+          <option value="To Do">To Do</option>
+          <option value="Doing">Doing</option>
+          <option value="Done">Done</option>
+          <option value="LAGGING">Lagging Only</option>
+        </select>
+        <select id="filterAssignee" onchange="renderActiveProject()" class="px-3 py-2 rounded-xl text-xs input-ui outline-none">
+          <option value="">All Assignees</option>
+        </select>
+      </div>
+
+      <!-- Active Workspace Container -->
+      <div id="workspaceContainer" class="space-y-4"></div>
+    </main>
+
+    <!-- Right Slide-over Panel: Personal Space -->
+    <aside id="personalPanel" class="hidden w-80 lg:w-96 shrink-0 surface border-y-0 border-r-0 p-4 flex flex-col gap-3 overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="font-bold text-sm text-emerald-400">Private Personal Space</h2>
+          <p class="text-[11px] opacity-60">100% isolated — invisible to Admins &amp; team</p>
+        </div>
+        <button onclick="togglePanel('personalPanel')" class="text-xs opacity-60 hover:opacity-100">✕</button>
+      </div>
+      <form onsubmit="addPersonalItem(event)" class="flex gap-2">
+        <input id="personalInput" required placeholder="Private note or to-do..." class="flex-1 px-3 py-2 rounded-xl text-xs input-ui outline-none" />
+        <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-500 text-white text-xs font-semibold">Add</button>
+      </form>
+      <div id="personalList" class="space-y-2 flex-1 overflow-y-auto"></div>
+    </aside>
+
+    <!-- Right Slide-over Panel: Team Chat (Text + Voice Notes) -->
+    <aside id="chatPanel" class="hidden w-80 lg:w-96 shrink-0 surface border-y-0 border-r-0 p-4 flex flex-col gap-3 overflow-hidden">
+      <div class="flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="font-bold text-sm text-sky-400">Team Chat &amp; Voice Notes</h2>
+          <p class="text-[11px] opacity-60">Live text feed &amp; browser mic recording</p>
+        </div>
+        <div class="flex items-center gap-2">
+          {% if user.is_admin %}
+          <button onclick="clearChat()" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-400 hover:bg-rose-500/10 transition">Clear</button>
+          {% endif %}
+          <button onclick="togglePanel('chatPanel')" class="text-xs opacity-60 hover:opacity-100">✕</button>
+        </div>
+      </div>
+      <div id="chatMessages" class="flex-1 overflow-y-auto space-y-2.5 pr-1"></div>
+      <form onsubmit="sendChat(event)" class="space-y-2 pt-2 border-t shrink-0" style="border-color: var(--border)">
+        <div class="flex gap-2">
+          <input id="chatInput" placeholder="Write a message..." class="flex-1 px-3 py-2 rounded-xl text-xs input-ui outline-none" />
+          <button type="submit" class="px-3 py-2 rounded-xl bg-sky-500 text-white text-xs font-semibold">Send</button>
+        </div>
+        <button type="button" id="voiceBtn" onclick="toggleVoiceRecord()" class="w-full py-2 rounded-xl text-xs font-semibold surface-2 hover:border-rose-500 transition flex items-center justify-center gap-2">
+          <span>Record Voice Note</span>
+        </button>
+      </form>
+    </aside>
+  </div>
+
+  <!-- New Section Modal -->
+  <div id="newSectionModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="surface rounded-2xl w-full max-w-sm p-6 space-y-4 shadow-2xl">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base">Add New Section</h3>
+        <button onclick="closeModal('newSectionModal')" class="opacity-60 hover:opacity-100">✕</button>
+      </div>
+      <form onsubmit="submitNewSection(event)" class="space-y-3">
+        <input id="newSectionTitle" required placeholder="e.g., Phase 2: Development" class="w-full px-3.5 py-2.5 rounded-xl text-sm input-ui outline-none" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-semibold text-sm hover:bg-sky-600 transition">Create Section</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- New Project Modal -->
+  <div id="newProjectModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="surface rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+      <div class="flex justify-between items-center"><h3 class="font-bold text-base">Create Shared Workspace</h3><button onclick="closeModal('newProjectModal')" class="opacity-60">✕</button></div>
+      <form onsubmit="createProject(event)" class="space-y-3">
+        <input name="name" required placeholder="Workspace / Project Name" class="w-full px-3.5 py-2.5 rounded-xl text-sm input-ui outline-none" />
+        <textarea name="description" rows="2" placeholder="Short description (optional)" class="w-full px-3.5 py-2 rounded-xl text-sm input-ui outline-none"></textarea>
+        <input name="shared_emails" placeholder="Share with emails (comma-separated)" class="w-full px-3.5 py-2.5 rounded-xl text-sm input-ui outline-none" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-500 text-white font-semibold text-sm">Create Workspace</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Panel Modal -->
+  <div id="adminModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="surface rounded-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto p-6 space-y-5 shadow-2xl">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-lg text-amber-400">Admin Governance &amp; Branding CMS</h3>
+        <button onclick="closeModal('adminModal')" class="opacity-60">✕</button>
+      </div>
+      <!-- Branding CMS -->
+      <div class="surface-2 rounded-xl p-4 space-y-3">
+        <h4 class="font-semibold text-sm">Portal Branding</h4>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <input id="cmsTitle" placeholder="Portal Brand Title" class="px-3 py-2 rounded-xl text-xs input-ui" />
+          <input id="cmsAnnouncement" placeholder="Top announcement banner" class="px-3 py-2 rounded-xl text-xs input-ui" />
+        </div>
+        <button onclick="saveBranding()" class="px-4 py-1.5 rounded-xl bg-sky-500 text-white text-xs font-semibold">Save Branding</button>
+      </div>
+      <!-- Password Resets -->
+      <div class="surface-2 rounded-xl p-4 space-y-2">
+        <h4 class="font-semibold text-sm">Pending Password Reset Requests</h4>
+        <div id="adminResets" class="space-y-2 text-xs"></div>
+      </div>
+      <!-- Users -->
+      <div class="surface-2 rounded-xl p-4 space-y-2">
+        <h4 class="font-semibold text-sm">Users &amp; Roles</h4>
+        <div id="adminUsers" class="space-y-2 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Break Room Modal (5 Stress-Relief Mini-Games) -->
+  <div id="breakRoomModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="surface rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl">
+      <div class="flex justify-between items-center">
+        <div>
+          <h3 class="font-bold text-lg text-fuchsia-400">Executive Break Room</h3>
+          <p class="text-xs opacity-65">Quick 2-minute mental resets to stay sharp</p>
+        </div>
+        <button onclick="closeModal('breakRoomModal')" class="opacity-60 hover:opacity-100">✕</button>
+      </div>
+      <div class="flex flex-wrap gap-1.5 p-1 rounded-xl" style="background: rgba(148,163,184,0.12)">
+        <button onclick="switchGame('ttt')" id="gbtn-ttt" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-fuchsia-500 text-white">Tic-Tac-Toe</button>
+        <button onclick="switchGame('mem')" id="gbtn-mem" class="px-3 py-1.5 rounded-lg text-xs font-semibold opacity-75">Memory Match</button>
+        <button onclick="switchGame('snake')" id="gbtn-snake" class="px-3 py-1.5 rounded-lg text-xs font-semibold opacity-75">Snake</button>
+        <button onclick="switchGame('g2048')" id="gbtn-g2048" class="px-3 py-1.5 rounded-lg text-xs font-semibold opacity-75">2048</button>
+        <button onclick="switchGame('reflex')" id="gbtn-reflex" class="px-3 py-1.5 rounded-lg text-xs font-semibold opacity-75">Reaction Test</button>
+      </div>
+      <div id="gameStage" class="surface-2 rounded-2xl p-5 min-h-[280px] flex flex-col items-center justify-center"></div>
+    </div>
+  </div>
+
+  <script>
+    let allProjects = [];
+    let activeProjectId = null;
+    let showHiddenSections = false;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let snakeInterval = null;
+    let pendingSectionProjectId = null;
+
+    function setTheme(t) {
+      document.documentElement.setAttribute('data-theme', t);
+      localStorage.setItem('wp_theme', t);
+      document.getElementById('themeSelect').value = t;
+    }
+    setTheme(localStorage.getItem('wp_theme') || 'executive');
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); if (id==='breakRoomModal') switchGame('ttt'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); if (snakeInterval) clearInterval(snakeInterval); }
+    function togglePanel(id) {
+      const p = document.getElementById(id);
+      const opening = p.classList.contains('hidden');
+      document.getElementById('personalPanel').classList.add('hidden');
+      document.getElementById('chatPanel').classList.add('hidden');
+      if (opening) {
+        p.classList.remove('hidden');
+        if (id === 'personalPanel') loadPersonal();
+        if (id === 'chatPanel') loadChat();
+      }
+    }
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      window.location.href = '/login';
+    }
+
+    async function loadDashboard() {
+      const res = await fetch('/api/dashboard');
+      if (res.status === 401) return window.location.href = '/login';
+      const data = await res.json();
+      allProjects = data.projects;
+
+      document.getElementById('kpiCompletion').textContent = data.kpis.completion_pct + '%';
+      document.getElementById('kpiProgressBar').style.width = data.kpis.completion_pct + '%';
+      document.getElementById('kpiTotalTasks').textContent = data.kpis.total_tasks + ' deliverables';
+      document.getElementById('kpiWorkspaces').textContent = data.kpis.active_workspaces;
+      document.getElementById('kpiLagging').textContent = data.kpis.lagging_count;
+      document.getElementById('brandTitle').textContent = data.settings.brand_title;
+      document.getElementById('announcementBar').textContent = data.settings.announcement;
+
+      if (!activeProjectId && allProjects.length) activeProjectId = allProjects[0].id;
+      if (activeProjectId && !allProjects.find(p => p.id === activeProjectId)) {
+        activeProjectId = allProjects.length ? allProjects[0].id : null;
+      }
+
+      renderProjectList();
+      renderActiveProject();
+    }
+
+    function renderProjectList() {
+      const el = document.getElementById('projectList');
+      const sel = document.getElementById('mobileProjectSelect');
+      if (!allProjects.length) {
+        el.innerHTML = '<p class="text-xs opacity-60">No workspaces yet. Click + New.</p>';
+        sel.innerHTML = '';
+        return;
+      }
+      el.innerHTML = allProjects.map(p => `
+        <button onclick="selectProject(${p.id})" class="w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium transition ${p.id === activeProjectId ? 'bg-sky-500/20 text-sky-400 border border-sky-500/30' : 'hover:bg-slate-500/10'}">
+          <div class="font-semibold truncate">${esc(p.name)}</div>
+          <div class="text-[10px] opacity-65 mt-0.5">${p.completion}% complete • ${p.members.length} members</div>
+        </button>
+      `).join('');
+      sel.innerHTML = allProjects.map(p => `<option value="${p.id}" ${p.id===activeProjectId?'selected':''}>${esc(p.name)}</option>`).join('');
+    }
+
+    function selectProject(id) { activeProjectId = id; renderProjectList(); renderActiveProject(); }
+
+    function esc(s) {
+      return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function renderActiveProject() {
+      const c = document.getElementById('workspaceContainer');
+      const p = allProjects.find(x => x.id === activeProjectId);
+      if (!p) {
+        c.innerHTML = `<div class="surface rounded-2xl p-10 text-center space-y-3"><p class="text-sm opacity-75">Create your first shared workspace to start tracking projects and deliverables.</p><button onclick="openModal('newProjectModal')" class="px-4 py-2 rounded-xl bg-sky-500 text-white text-xs font-semibold">+ Create Workspace</button></div>`;
+        return;
+      }
+
+      const assigneeSel = document.getElementById('filterAssignee');
+      const curA = assigneeSel.value;
+      assigneeSel.innerHTML = '<option value="">All Assignees</option>' + p.members.map(m => `<option value="${m}" ${m===curA?'selected':''}>${m}</option>`).join('');
+
+      const kw = document.getElementById('filterKeyword').value.toLowerCase();
+      const prio = document.getElementById('filterPriority').value;
+      const st = document.getElementById('filterStatus').value;
+      const asgn = document.getElementById('filterAssignee').value;
+
+      const sectionsHtml = p.sections
+        .filter(s => showHiddenSections || !s.is_hidden)
+        .map(s => {
+          const tasks = s.tasks.filter(t => {
+            if (kw && !(`${t.title} ${t.description} ${t.assignee}`.toLowerCase().includes(kw))) return false;
+            if (prio && t.priority !== prio) return false;
+            if (st === 'LAGGING' && !t.lagging) return false;
+            if (st && st !== 'LAGGING' && t.status !== st) return false;
+            if (asgn && t.assignee !== asgn) return false;
+            return true;
+          });
+
+          const taskRows = tasks.map(t => {
+            const pColor = t.priority === 'High' ? 'bg-rose-500/20 text-rose-400' : (t.priority === 'Low' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400');
+            return `
+              <div class="surface-2 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${t.lagging ? 'border-rose-500/60' : ''}">
+                <div class="space-y-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-semibold text-sm ${t.status==='Done'?'line-through opacity-50':''}">${esc(t.title)}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${pColor}">${t.priority}</span>
+                    ${t.lagging ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white animate-pulse">LAGGING</span>' : ''}
+                  </div>
+                  ${t.description ? `<p class="text-xs opacity-70">${esc(t.description)}</p>` : ''}
+                  <div class="text-[11px] opacity-60 flex gap-3 flex-wrap">
+                    ${t.due_date ? `<span>Due: ${t.due_date}</span>` : ''}
+                    ${t.assignee ? `<span>Assignee: ${esc(t.assignee)}</span>` : ''}
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <select onchange="updateTask(${t.id}, {status: this.value})" class="px-2.5 py-1 rounded-lg text-xs input-ui">
+                    <option value="To Do" ${t.status==='To Do'?'selected':''}>To Do</option>
+                    <option value="Doing" ${t.status==='Doing'?'selected':''}>Doing</option>
+                    <option value="Done" ${t.status==='Done'?'selected':''}>Done</option>
+                  </select>
+                  <button onclick="deleteTask(${t.id})" class="px-2 py-1 rounded-lg text-xs text-rose-400 hover:bg-rose-500/10">Delete</button>
+                </div>
+              </div>`;
+          }).join('');
+
+          return `
+            <div class="surface rounded-2xl p-4 space-y-3 ${s.is_hidden ? 'opacity-65' : ''}">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <h3 class="font-bold text-sm">${esc(s.title)} ${s.is_hidden ? '<span class="text-[10px] opacity-70">(Hidden)</span>' : ''}</h3>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="toggleSectionHide(${s.id}, ${!s.is_hidden})" class="px-2.5 py-1 rounded-lg text-[11px] surface-2">${s.is_hidden ? 'Unhide' : 'Hide'}</button>
+                  <button onclick="deleteSection(${s.id})" class="px-2.5 py-1 rounded-lg text-[11px] text-rose-400 hover:bg-rose-500/10">Remove</button>
+                </div>
+              </div>
+              <div class="space-y-2">${taskRows || '<p class="text-xs opacity-50">No matching tasks in this section.</p>'}</div>
+              <form onsubmit="addTask(event, ${s.id})" class="grid sm:grid-cols-6 gap-2 pt-2 border-t" style="border-color: var(--border)">
+                <input name="title" required placeholder="New task title..." class="sm:col-span-2 px-3 py-1.5 rounded-xl text-xs input-ui" />
+                <input name="due_date" type="date" class="px-2.5 py-1.5 rounded-xl text-xs input-ui" />
+                <select name="priority" class="px-2.5 py-1.5 rounded-xl text-xs input-ui">
+                  <option value="Medium">Medium</option>
+                  <option value="High">High</option>
+                  <option value="Low">Low</option>
+                </select>
+                <select name="assignee" class="px-2.5 py-1.5 rounded-xl text-xs input-ui">
+                  <option value="">Unassigned</option>
+                  ${p.members.map(m => `<option value="${m}">${m}</option>`).join('')}
+                </select>
+                <button type="submit" class="px-3 py-1.5 rounded-xl bg-sky-500 text-white text-xs font-semibold">+ Task</button>
+              </form>
+            </div>`;
+        }).join('');
+
+      c.innerHTML = `
+        <div class="surface rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold">${esc(p.name)}</h2>
+            <p class="text-xs opacity-65">${esc(p.description || 'Shared workspace')} • Members: ${esc(p.members.join(', '))}</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button onclick="showHiddenSections=!showHiddenSections; renderActiveProject();" class="px-3 py-1.5 rounded-xl text-xs surface-2">${showHiddenSections ? 'Hide Archived' : 'Show Archived'}</button>
+            <button onclick="promptAddSection(${p.id})" class="px-3 py-1.5 rounded-xl text-xs bg-sky-500 text-white font-semibold">+ Section</button>
+            <button onclick="deleteProject(${p.id})" class="px-3 py-1.5 rounded-xl text-xs text-rose-400 hover:bg-rose-500/10">Delete Project</button>
+          </div>
+        </div>
+        ${sectionsHtml}
+      `;
+    }
+
+    async function createProject(e) {
+      e.preventDefault();
+      const f = e.target;
+      const res = await fetch('/api/projects', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ name: f.name.value, description: f.description.value, shared_emails: f.shared_emails.value })
+      });
+      if (res.ok) { const d = await res.json(); activeProjectId = d.project.id; f.reset(); closeModal('newProjectModal'); loadDashboard(); }
+    }
+    async function deleteProject(id) {
+      if (!confirm('Delete this workspace and all its sections/tasks?')) return;
+      await fetch('/api/projects/' + id, { method: 'DELETE' });
+      loadDashboard();
+    }
+
+    function promptAddSection(pid) {
+      pendingSectionProjectId = pid;
+      document.getElementById('newSectionTitle').value = '';
+      openModal('newSectionModal');
+      setTimeout(() => document.getElementById('newSectionTitle').focus(), 50);
+    }
+
+    async function submitNewSection(e) {
+      e.preventDefault();
+      const title = document.getElementById('newSectionTitle').value.trim();
+      if (!title || !pendingSectionProjectId) return;
+      await fetch(`/api/projects/${pendingSectionProjectId}/sections`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title })
+      });
+      closeModal('newSectionModal');
+      loadDashboard();
+    }
+
+    async function toggleSectionHide(sid, hide) {
+      await fetch(`/api/sections/${sid}`, { method: 'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({is_hidden: hide}) });
+      loadDashboard();
+    }
+    async function deleteSection(sid) {
+      if (!confirm('Remove this section and its tasks?')) return;
+      await fetch(`/api/sections/${sid}`, { method: 'DELETE' });
+      loadDashboard();
+    }
+    async function addTask(e, sid) {
+      e.preventDefault();
+      const f = e.target;
+      await fetch(`/api/sections/${sid}/tasks`, {
+        method: 'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ title: f.title.value, due_date: f.due_date.value, priority: f.priority.value, assignee: f.assignee.value })
+      });
+      f.reset();
+      loadDashboard();
+    }
+    async function updateTask(tid, payload) {
+      await fetch(`/api/tasks/${tid}`, { method: 'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      loadDashboard();
+    }
+    async function deleteTask(tid) {
+      await fetch(`/api/tasks/${tid}`, { method: 'DELETE' });
+      loadDashboard();
+    }
+
+    // Personal Space
+    async function loadPersonal() {
+      const res = await fetch('/api/personal');
+      const data = await res.json();
+      document.getElementById('personalList').innerHTML = data.items.map(i => `
+        <div class="surface-2 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
+          <label class="flex items-center gap-2 cursor-pointer flex-1">
+            <input type="checkbox" ${i.is_done?'checked':''} onchange="togglePersonal(${i.id}, this.checked)" />
+            <span class="${i.is_done?'line-through opacity-50':''}">${esc(i.content)}</span>
+          </label>
+          <button onclick="deletePersonal(${i.id})" class="text-rose-400 opacity-70 hover:opacity-100">✕</button>
+        </div>
+      `).join('') || '<p class="text-xs opacity-50">Your private space is empty.</p>';
+    }
+    async function addPersonalItem(e) {
+      e.preventDefault();
+      const inp = document.getElementById('personalInput');
+      await fetch('/api/personal', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({content: inp.value}) });
+      inp.value = '';
+      loadPersonal();
+    }
+    async function togglePersonal(id, done) {
+      await fetch('/api/personal/' + id, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({is_done: done}) });
+      loadPersonal();
+    }
+    async function deletePersonal(id) {
+      await fetch('/api/personal/' + id, { method:'DELETE' });
+      loadPersonal();
+    }
+
+    // Team Chat & Voice Notes
+    async function loadChat() {
+      const res = await fetch('/api/chat');
+      const data = await res.json();
+      const box = document.getElementById('chatMessages');
+      box.innerHTML = data.messages.map(m => `
+        <div class="surface-2 rounded-xl p-2.5 space-y-1">
+          <div class="flex justify-between text-[10px] opacity-65">
+            <span class="font-semibold text-sky-400">${esc(m.sender_name)}</span>
+            <span>${m.created_at}</span>
+          </div>
+          ${m.message_text ? `<p class="text-xs">${esc(m.message_text)}</p>` : ''}
+          ${m.audio_data ? `<audio controls src="${m.audio_data}" class="w-full h-8 mt-1"></audio>` : ''}
+        </div>
+      `).join('') || '<p class="text-xs opacity-50">No messages yet.</p>';
+      box.scrollTop = box.scrollHeight;
+    }
+    async function sendChat(e) {
+      e.preventDefault();
+      const inp = document.getElementById('chatInput');
+      if (!inp.value.trim()) return;
+      await fetch('/api/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({message_text: inp.value}) });
+      inp.value = '';
+      loadChat();
+    }
+    async function clearChat() {
+      if (!confirm('Clear all team chat messages and voice notes?')) return;
+      const res = await fetch('/api/chat/clear', { method: 'DELETE' });
+      if (!res.ok) return alert((await res.json()).error || 'Could not clear chat.');
+      loadChat();
+    }
+    async function toggleVoiceRecord() {
+      const btn = document.getElementById('voiceBtn');
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        btn.innerHTML = '<span>Record Voice Note</span>';
+        btn.classList.remove('bg-rose-500/20', 'text-rose-400');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(audioChunks, { type: 'audio/webm' });
+          const reader = new FileReader();
+          reader.onloadend = async () => {
+            await fetch('/api/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({audio_data: reader.result}) });
+            loadChat();
+          };
+          reader.readAsDataURL(blob);
+          stream.getTracks().forEach(t => t.stop());
+        };
+        mediaRecorder.start();
+        btn.innerHTML = '<span>Stop &amp; Send Voice Note...</span>';
+        btn.classList.add('bg-rose-500/20', 'text-rose-400');
+      } catch (err) {
+        alert('Microphone access denied or unavailable.');
+      }
+    }
+
+    // Admin Panel
+    async function openAdminPanel() {
+      openModal('adminModal');
+      const res = await fetch('/api/admin/overview');
+      if (!res.ok) return;
+      const d = await res.json();
+      document.getElementById('cmsTitle').value = d.settings.brand_title;
+      document.getElementById('cmsAnnouncement').value = d.settings.announcement;
+      document.getElementById('adminResets').innerHTML = d.resets.map(r => `
+        <div class="flex items-center justify-between gap-2 p-2 rounded-lg surface">
+          <span>${esc(r.email)} (${r.requested_at})</span>
+          <button onclick="resolveReset(${r.id})" class="px-2.5 py-1 rounded bg-emerald-500 text-white font-semibold">Set Temp PW</button>
+        </div>
+      `).join('') || '<p class="opacity-60">No pending password resets.</p>';
+      document.getElementById('adminUsers').innerHTML = d.users.map(u => `
+        <div class="flex items-center justify-between gap-2 p-2 rounded-lg surface">
+          <span><strong>${esc(u.name)}</strong> (${esc(u.email)}) ${u.is_admin ? '<span class="text-amber-400 font-bold">Admin</span>' : ''}</span>
+          <div class="flex gap-1.5">
+            <button onclick="toggleRole(${u.id})" class="px-2 py-1 rounded surface-2">${u.is_admin ? 'Demote' : 'Make Admin'}</button>
+            <button onclick="deleteUser(${u.id})" class="px-2 py-1 rounded text-rose-400 hover:bg-rose-500/10">Remove</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    async function saveBranding() {
+      await fetch('/api/admin/settings', {
+        method:'PUT', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ brand_title: document.getElementById('cmsTitle').value, announcement: document.getElementById('cmsAnnouncement').value })
+      });
+      loadDashboard();
+    }
+    async function resolveReset(id) {
+      const pw = prompt('Enter temporary password:', 'Temp@1234');
+      if (!pw) return;
+      await fetch(`/api/admin/resets/${id}/resolve`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({temp_password: pw}) });
+      openAdminPanel();
+    }
+    async function toggleRole(id) {
+      const res = await fetch(`/api/admin/users/${id}/toggle-role`, { method:'POST' });
+      if (!res.ok) alert((await res.json()).error);
+      openAdminPanel();
+    }
+    async function deleteUser(id) {
+      if (!confirm('Remove this user account?')) return;
+      const res = await fetch(`/api/admin/users/${id}`, { method:'DELETE' });
+      if (!res.ok) alert((await res.json()).error);
+      openAdminPanel();
+    }
+
+    // Break Room Mini-Games (5 Games)
+    function switchGame(g) {
+      if (snakeInterval) clearInterval(snakeInterval);
+      ['ttt','mem','snake','g2048','reflex'].forEach(k => {
+        document.getElementById('gbtn-'+k).className = k===g
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-fuchsia-500 text-white'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold opacity-75';
+      });
+      if (g === 'ttt') renderTTT();
+      if (g === 'mem') renderMemory();
+      if (g === 'snake') renderSnake();
+      if (g === 'g2048') render2048();
+      if (g === 'reflex') renderReflex();
+    }
+
+    // 1. Tic-Tac-Toe
+    function renderTTT() {
+      let b = Array(9).fill(''), over = false;
+      const stage = document.getElementById('gameStage');
+      const win = (arr) => [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]].find(([a,c,d]) => arr[a] && arr[a]===arr[c] && arr[a]===arr[d]);
+      const draw = (msg='Your turn (X)') => {
+        stage.innerHTML = `<div class="text-xs font-semibold mb-3">${msg}</div><div class="grid grid-cols-3 gap-2">${b.map((v,i)=>`<button onclick="tttMove(${i})" class="w-16 h-16 rounded-xl surface text-2xl font-extrabold hover:border-fuchsia-400">${v}</button>`).join('')}</div><button onclick="renderTTT()" class="mt-4 px-3 py-1 rounded-lg text-xs surface">Restart</button>`;
+      };
+      window.tttMove = (i) => {
+        if (over || b[i]) return;
+        b[i] = 'X';
+        if (win(b)) { over = true; return draw('You Win! 🎉'); }
+        const empty = b.map((v,k)=>v?null:k).filter(v=>v!==null);
+        if (!empty.length) { over = true; return draw('Draw!'); }
+        b[empty[Math.floor(Math.random()*empty.length)]] = 'O';
+        if (win(b)) { over = true; return draw('Bot Wins!'); }
+        draw();
+      };
+      draw();
+    }
+
+    // 2. Memory Match
+    function renderMemory() {
+      const icons = ['🚀','🎯','⚡','🔥','💎','🌟','🚀','🎯','⚡','🔥','💎','🌟'].sort(()=>Math.random()-0.5);
+      let flipped = [], matched = new Set();
+      const stage = document.getElementById('gameStage');
+      const draw = () => {
+        stage.innerHTML = `<div class="text-xs font-semibold mb-3">${matched.size===icons.length ? 'All Matched! 🎉' : 'Find all matching pairs'}</div><div class="grid grid-cols-4 gap-2">${icons.map((ic,i)=>`<button onclick="memFlip(${i})" class="w-14 h-14 rounded-xl surface text-xl font-bold">${flipped.includes(i)||matched.has(i)?ic:'?'}</button>`).join('')}</div><button onclick="renderMemory()" class="mt-4 px-3 py-1 rounded-lg text-xs surface">Reset</button>`;
+      };
+      window.memFlip = (i) => {
+        if (flipped.length===2 || flipped.includes(i) || matched.has(i)) return;
+        flipped.push(i); draw();
+        if (flipped.length===2) {
+          const [a,c] = flipped;
+          if (icons[a]===icons[c]) { matched.add(a); matched.add(c); flipped=[]; draw(); }
+          else setTimeout(()=>{ flipped=[]; draw(); }, 550);
+        }
+      };
+      draw();
+    }
+
+    // 3. Snake
+    function renderSnake() {
+      const stage = document.getElementById('gameStage');
+      stage.innerHTML = `<div class="text-xs font-semibold mb-2">Use Arrow Keys • Score: <span id="snakeScore">0</span></div><canvas id="snakeCanvas" width="240" height="240" class="rounded-xl border border-slate-600 bg-slate-950"></canvas><button onclick="renderSnake()" class="mt-3 px-3 py-1 rounded-lg text-xs surface">Restart</button>`;
+      const ctx = document.getElementById('snakeCanvas').getContext('2d');
+      let snake = [{x:120,y:120}], dir = {x:12,y:0}, food = {x:180,y:120}, score = 0;
+      document.onkeydown = e => {
+        if (e.key==='ArrowUp' && dir.y===0) dir={x:0,y:-12};
+        if (e.key==='ArrowDown' && dir.y===0) dir={x:0,y:12};
+        if (e.key==='ArrowLeft' && dir.x===0) dir={x:-12,y:0};
+        if (e.key==='ArrowRight' && dir.x===0) dir={x:12,y:0};
+      };
+      snakeInterval = setInterval(() => {
+        const head = {x: (snake[0].x + dir.x + 240)%240, y: (snake[0].y + dir.y + 240)%240};
+        if (snake.some(s => s.x===head.x && s.y===head.y)) { clearInterval(snakeInterval); return; }
+        snake.unshift(head);
+        if (head.x===food.x && head.y===food.y) {
+          score++; document.getElementById('snakeScore').textContent = score;
+          food = {x: Math.floor(Math.random()*20)*12, y: Math.floor(Math.random()*20)*12};
+        } else snake.pop();
+        ctx.fillStyle = '#020617'; ctx.fillRect(0,0,240,240);
+        ctx.fillStyle = '#f43f5e'; ctx.fillRect(food.x, food.y, 11, 11);
+        ctx.fillStyle = '#38bdf8'; snake.forEach(s => ctx.fillRect(s.x, s.y, 11, 11));
+      }, 110);
+    }
+
+    // 4. 2048 Mini
+    function render2048() {
+      let grid = Array(16).fill(0);
+      const addTile = () => { const e = grid.map((v,i)=>v?null:i).filter(v=>v!==null); if (e.length) grid[e[Math.floor(Math.random()*e.length)]] = Math.random()<0.9?2:4; };
+      addTile(); addTile();
+      const stage = document.getElementById('gameStage');
+      const slide = (row) => {
+        let arr = row.filter(v=>v);
+        for (let i=0;i<arr.length-1;i++) if (arr[i]===arr[i+1]) { arr[i]*=2; arr[i+1]=0; }
+        arr = arr.filter(v=>v);
+        while (arr.length<4) arr.push(0);
+        return arr;
+      };
+      const draw = () => {
+        stage.innerHTML = `<div class="text-xs font-semibold mb-2">Combine tiles with arrows</div><div class="grid grid-cols-4 gap-1.5">${grid.map(v=>`<div class="w-12 h-12 rounded-lg flex items-center justify-center font-extrabold text-sm ${v?'bg-indigo-500/30 border border-indigo-400/40':'surface'}">${v||''}</div>`).join('')}</div><div class="flex gap-2 mt-3"><button onclick="move2048('L')" class="px-2.5 py-1 rounded surface text-xs">←</button><button onclick="move2048('U')" class="px-2.5 py-1 rounded surface text-xs">↑</button><button onclick="move2048('D')" class="px-2.5 py-1 rounded surface text-xs">↓</button><button onclick="move2048('R')" class="px-2.5 py-1 rounded surface text-xs">→</button></div>`;
+      };
+      window.move2048 = (d) => {
+        const before = grid.join(',');
+        for (let r=0;r<4;r++) {
+          let idxs = d==='L'?[r*4,r*4+1,r*4+2,r*4+3] : d==='R'?[r*4+3,r*4+2,r*4+1,r*4] : d==='U'?[r,r+4,r+8,r+12] : [r+12,r+8,r+4,r];
+          const res = slide(idxs.map(i=>grid[i]));
+          idxs.forEach((i,k)=>grid[i]=res[k]);
+        }
+        if (grid.join(',') !== before) addTile();
+        draw();
+      };
+      draw();
+    }
+
+    // 5. Reaction Time Test
+    function renderReflex() {
+      const stage = document.getElementById('gameStage');
+      let t0 = 0, timer = null;
+      stage.innerHTML = `<button id="reflexBtn" class="w-56 h-36 rounded-2xl bg-slate-700 text-white font-bold text-sm transition">Click to Start</button>`;
+      const btn = document.getElementById('reflexBtn');
+      btn.onclick = () => {
+        if (!t0 && !timer) {
+          btn.className = 'w-56 h-36 rounded-2xl bg-rose-600 text-white font-bold text-sm';
+          btn.textContent = 'Wait for Green...';
+          timer = setTimeout(() => {
+            btn.className = 'w-56 h-36 rounded-2xl bg-emerald-500 text-white font-extrabold text-lg';
+            btn.textContent = 'CLICK NOW!';
+            t0 = performance.now();
+          }, 1200 + Math.random()*2200);
+        } else if (t0) {
+          const ms = Math.round(performance.now() - t0);
+          t0 = 0; timer = null;
+          btn.className = 'w-56 h-36 rounded-2xl bg-sky-600 text-white font-bold text-sm';
+          btn.textContent = `${ms} ms! Click to retry`;
+        } else {
+          clearTimeout(timer); timer = null;
+          btn.className = 'w-56 h-36 rounded-2xl bg-amber-600 text-white font-bold text-sm';
+          btn.textContent = 'Too soon! Click to retry';
+        }
+      };
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

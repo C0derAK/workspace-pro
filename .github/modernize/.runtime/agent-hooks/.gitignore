@@ -1,0 +1,19 @@
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Database & environment secrets
+*.db
+*.sqlite3
+.env
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
