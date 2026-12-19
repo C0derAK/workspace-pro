@@ -113,3 +113,75 @@ workspace-pro/
 ## 📄 License
 
 This project is open source and available for personal and educational use.
+
+Step-by-Step: Push Workspace Pro to GitHub
+
+Follow these steps to safely upload your workspace-pro project to GitHub without accidentally pushing your local database, virtual environment, or secrets.
+
+Step 1: Create a .gitignore File
+
+Inside your workspace-pro/ folder, create a file named .gitignore and paste this inside:
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Database & environment secrets
+*.db
+*.sqlite3
+.env
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+
+Step 2: Create a New Repository on GitHub
+
+Log in to github.com.
+
+Click the + icon (top right) → New repository.
+
+Name it workspace-pro.
+
+Leave "Add a README file" unchecked (since you already have README.md).
+
+Click Create repository.
+
+Copy the repository URL shown on screen (e.g., https://github.com/<your-username>/workspace-pro.git).
+
+Step 3: Initialize Git & Push Your Code
+
+Open a terminal (PowerShell, Command Prompt, or VS Code Terminal) inside your workspace-pro folder and run these commands one by one:
+
+git init
+git add .
+git commit -m "Initial commit: Workspace Pro full-stack app"
+git branch -M main
+git remote add origin https://github.com/<your-username>/workspace-pro.git
+git push -u origin main
+
+(If Git asks for a password when pushing over HTTPS, use a GitHub Personal Access Token instead of your account password, or sign in via the GitHub Credential Manager popup.)
+
+Step 4: Updating Your Repo Later
+
+Whenever you make changes to main.py, templates/index.html, or README.md, push the updates with:
+
+git add .
+git commit -m "Describe your update here"
+git push
+
+Step 5 (Bonus): Sync GitHub to PythonAnywhere
+
+Instead of uploading .zip files every time you update your app, you can pull directly from GitHub in your PythonAnywhere Bash console:
+
+cd ~/workspace-pro
+git pull origin main
+
+Then click the green Reload button on the PythonAnywhere Web tab.
